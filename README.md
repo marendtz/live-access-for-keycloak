@@ -7,7 +7,7 @@ A Keycloak plugin that shows who is signed in to which app right now, and lets a
 ## Try it
 
 ```sh
-mvn package
+mvn package         # builds the plugin jar, needs JDK 21 and Maven
 docker compose up
 # open http://localhost:8080/realms/demo/live-access and sign in as boss / demo-password
 ```
@@ -55,13 +55,27 @@ sh setup.sh /opt/keycloak REALM https://login.example.com
 
 **3. Open** `https://login.example.com/realms/REALM/live-access`. If a proxy in front of Keycloak limits paths, allow this one, best for your internal network only.
 
-To update, replace the jar and build again. To remove it, delete the jar, build again and delete the client `live-access`.
+To update, replace the jar and build again. To remove it, delete the jar, build again and delete the client `live-access`. Nobody loses access by that, only the page is gone.
 
 To check that a jar was built by this project: `gh attestation verify live-access-for-keycloak.jar --repo OWNER/live-access-for-keycloak`
 
-### Rights needed
+### Who can use the page
 
-Sign in as a user of that realm with the `realm-management` roles `view-users` and `view-clients` to see the map. To disconnect or block, the person also needs `manage-users`. Only tokens issued to the client `live-access` are accepted. Nobody can disconnect or block a person who has more `realm-management` rights than they have.
+Anyone who can reach the address can open the sign-in, but only admins with these `realm-management` roles get any data. Sign in as a user of that realm.
+
+| Roles | See the map | Disconnect or block |
+| --- | --- | --- |
+| none | no | no |
+| `view-users` and `view-clients` | yes | no |
+| the same, plus `manage-users` | yes | yes |
+| `realm-admin` | yes | yes |
+
+Assign them in the admin console: Users, choose the person, Role mapping, Assign role, Client roles.
+
+- Nobody can disconnect or block a person who has more `realm-management` rights than they have.
+- Give `manage-users` to few people. It also lets them change users in Keycloak itself, for example reset passwords. Use two-factor login for them.
+- To keep a history of who did what: Realm settings, Events, Admin events settings, switch on "Save events".
+- Only tokens issued to the client `live-access` are accepted.
 
 ## Set up your apps
 
