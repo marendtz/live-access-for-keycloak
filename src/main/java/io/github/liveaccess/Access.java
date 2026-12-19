@@ -144,16 +144,28 @@ class Access {
     /** Ends one person's access to one app, offline access included. Returns how many sessions ended. */
     int endForApp(UserModel user, ClientModel client) {
         int ended = 0;
+        Set<String> told = new HashSet<>();
         for (UserSessionModel userSession : session.sessions().getUserSessionsStream(realm, user).toList()) {
             AuthenticatedClientSessionModel clientSession = userSession.getAuthenticatedClientSessionByClient(client.getId());
             if (clientSession == null) {
                 continue;
             }
             tellApp(client, clientSession);
+            told.add(userSession.getId());
             clientSession.detachFromUserSession();
             ended++;
         }
-        if (new UserSessionManager(session).revokeOfflineToken(user, client)) {
+        UserSessionManager offline = new UserSessionManager(session);
+        for (UserSessionModel userSession : offline.findOfflineSessions(realm, user)) {
+            AuthenticatedClientSessionModel clientSession = userSession.getAuthenticatedClientSessionByClient(client.getId());
+            if (clientSession == null) {
+                continue;
+            }
+            // An offline session can have the same id as the normal one it came from: one message is enough.
+            if (told.add(userSession.getId())) {
+                tellApp(client, clientSession);
+            }
+            offline.removeClientFromOfflineUserSession(realm, userSession, client, user);
             ended++;
         }
         return ended;
@@ -167,9 +179,8 @@ class Access {
             AuthenticationManager.backchannelLogout(session, userSession, true);
             ended++;
         }
-        UserSessionManager offline = new UserSessionManager(session);
-        for (UserSessionModel userSession : offline.findOfflineSessions(realm, user)) {
-            offline.revokeOfflineUserSession(userSession);
+        for (UserSessionModel userSession : new UserSessionManager(session).findOfflineSessions(realm, user)) {
+            AuthenticationManager.backchannelLogout(session, userSession, true);
             ended++;
         }
         return ended;

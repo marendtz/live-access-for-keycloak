@@ -250,6 +250,23 @@ def test_disconnect_sends_the_app_a_logout_token(demo, boss, temp_user, receiver
     assert "nonce" not in claims
 
 
+@pytest.mark.parametrize("everywhere", [False, True])
+def test_the_app_is_told_about_permanent_access_too(demo, boss, temp_user, receiver, everywhere):
+    tokens = sign_in_to(demo, temp_user, offline=["orders"])["orders"]
+    ids, links = demo.overview(boss)
+    body = {"user": ids[temp_user]}
+    if not everywhere:
+        body["client"] = links[temp_user, "orders"]["client"]
+
+    assert demo.call("disconnect", boss, body) == (200, {"ended": 1})
+
+    time.sleep(1)
+    assert len(receiver) == 1
+    assert claims_of(receiver[0])["sid"] == claims_of(tokens["access_token"])["sid"]
+    assert not demo.is_active(tokens)
+    assert demo.refresh(tokens, "orders") == 400
+
+
 def test_disconnect_works_when_the_app_does_not_answer(demo, boss, temp_user):
     tokens = sign_in_to(demo, temp_user, "orders")["orders"]
     ids, links = demo.overview(boss)  # nothing listens on the logout address of orders

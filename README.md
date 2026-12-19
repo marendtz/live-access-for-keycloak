@@ -137,7 +137,6 @@ Libraries (as checked in these versions):
 - It shows sign-ins, not everyone who would be allowed to sign in.
 - Rights shown are app (client) roles. Realm roles are not shown.
 - Keycloak replaces the Content-Security-Policy header of the page itself, so the page sets its own policy in a meta tag. The script and style files carry the header.
-- An app that a person only reaches through permanent (offline) access gets no logout message. The access itself ends.
 - The page says that a logout message was sent, not that the app acted on it. Keycloak logs a warning if the app does not answer.
 - Needs a security review before real use. See `SECURITY.md`.
 
