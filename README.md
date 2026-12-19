@@ -1,6 +1,6 @@
 # Live Access for Keycloak
 
-A Keycloak plugin that shows who is signed in to which app right now, and lets an admin end that access. It is not an official Keycloak project.
+A Keycloak plugin that shows who is signed in to which app right now, and lets an admin end that access. It is a community project, not made or endorsed by the Keycloak project. Keycloak™ is a trademark of The Linux Foundation.
 
 ![The map of people and apps, with one person selected](docs/screenshot.png)
 
@@ -18,13 +18,46 @@ Only the demo realm lets the page's client use that grant (the tests need it). `
 
 ## Install
 
-Tested with Keycloak 26.8.2 only.
+The plugin is one jar that runs inside Keycloak. There is no second server and no database. Get `live-access-for-keycloak.jar` and `setup.sh` from the releases.
 
-1. Copy `live-access-for-keycloak.jar` into Keycloak's `providers` folder and restart (run `kc.sh build` first if you use `start --optimized`).
-2. Sign in with `kcadm.sh config credentials ...`, then run `./setup.sh /path/to/keycloak REALM https://login.example.com`. It creates the client `live-access` (public, PKCE S256, no password grant) in that realm.
-3. Open `/realms/REALM/live-access`.
+| Live Access | Keycloak |
+| --- | --- |
+| 0.1 | 26.8 (tested with 26.8.2) |
 
-The jar uses internal Keycloak classes, so test it on a copy of your setup first.
+**1. Add the jar.** Try it on a copy of your setup first.
+
+On a server, run this as the user that runs Keycloak, then restart Keycloak:
+
+```sh
+cp live-access-for-keycloak.jar /opt/keycloak/providers/
+/opt/keycloak/bin/kc.sh build
+```
+
+With containers, put the jar into your own image. For Kubernetes, use that image in your deployment or in the Keycloak operator's `spec.image`:
+
+```dockerfile
+FROM quay.io/keycloak/keycloak:26.8.2 AS builder
+# Set your own build options here, for example: ENV KC_DB=postgres
+COPY --chown=keycloak:keycloak --chmod=644 live-access-for-keycloak.jar /opt/keycloak/providers/
+RUN /opt/keycloak/bin/kc.sh build
+
+FROM quay.io/keycloak/keycloak:26.8.2
+COPY --from=builder /opt/keycloak/ /opt/keycloak/
+ENTRYPOINT ["/opt/keycloak/bin/kc.sh"]
+```
+
+**2. Add the page's sign-in**, once per realm. This creates the client `live-access` (public, PKCE, no password grant). If Keycloak runs in a container, run it from any computer with the Keycloak download unpacked and use that folder instead of `/opt/keycloak`:
+
+```sh
+/opt/keycloak/bin/kcadm.sh config credentials --server https://login.example.com --realm master --user admin
+sh setup.sh /opt/keycloak REALM https://login.example.com
+```
+
+**3. Open** `https://login.example.com/realms/REALM/live-access`. If a proxy in front of Keycloak limits paths, allow this one, best for your internal network only.
+
+To update, replace the jar and build again. To remove it, delete the jar, build again and delete the client `live-access`.
+
+To check that a jar was built by this project: `gh attestation verify live-access-for-keycloak.jar --repo OWNER/live-access-for-keycloak`
 
 ### Rights needed
 
@@ -91,6 +124,10 @@ Libraries (as checked in these versions):
 - An app that a person only reaches through permanent (offline) access gets no logout message. The access itself ends.
 - The page says that a logout message was sent, not that the app acted on it. Keycloak logs a warning if the app does not answer.
 - Needs a security review before real use. See `SECURITY.md`.
+
+## Questions and bugs
+
+Open an issue, with your Keycloak version and what you expected. For security problems, see `SECURITY.md`.
 
 ## Development
 

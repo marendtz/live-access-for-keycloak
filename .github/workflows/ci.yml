@@ -31,6 +31,7 @@ jobs:
       - run: mvn -B -ntp package
       - name: Download Keycloak
         run: |
+          grep -q "<keycloak.version>${KEYCLOAK_VERSION}<" pom.xml # tested version and built version must match
           curl -fsSL -o keycloak.zip "https://github.com/keycloak/keycloak/releases/download/${KEYCLOAK_VERSION}/keycloak-${KEYCLOAK_VERSION}.zip"
           echo "${KEYCLOAK_SHA256}  keycloak.zip" | sha256sum --check
           unzip -q keycloak.zip -d "$RUNNER_TEMP"

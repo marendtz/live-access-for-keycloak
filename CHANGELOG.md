@@ -8,4 +8,6 @@ First release.
 - Disconnect one person from one app, sign a person out everywhere, or block them. Permanent (offline) access is included.
 - Shows whether the app is told through a back-channel logout address.
 - Actions are written to the admin events.
+- Install guide for servers, containers and Kubernetes, and how to remove the plugin.
+- Releases carry a signed proof of which source and build made the jar.
 - Demo realm and `docker compose` setup, tested against Keycloak 26.8.2.
