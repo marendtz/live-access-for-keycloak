@@ -97,11 +97,13 @@ What the app must do when it receives a POST with a `logout_token`:
 2. Reject a token that has a `nonce`.
 3. End all of its own sessions with that `sid`, or with that `sub` when there is no `sid`.
 
+For Python apps (FastAPI, Starlette, FastMCP), [backchannel-logout](https://github.com/OWNER/backchannel-logout) does this, and also refuses tokens that are already out there. Spring Security (`oidcLogout` with `backChannel`) and Quarkus (`quarkus.oidc.logout.backchannel.path`) have it built in.
+
 | What ends at once | Needs |
 | --- | --- |
 | Refreshing: the app needs a new sign-in to get more tokens | nothing |
 | The app's own session (cookie) | back-channel logout address |
-| A token that is already out there | the API asks Keycloak (introspection) |
+| A token that is already out there | the API asks Keycloak (introspection), or keeps a list of ended sessions |
 
 ## What the buttons do
 
