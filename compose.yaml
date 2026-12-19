@@ -1,0 +1,15 @@
+# Try it: build the jar first (mvn package), then `docker compose up`.
+# Open http://localhost:8080/realms/demo/live-access and sign in as boss.
+# The admin console login (admin / admin) is for this local demo only.
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./target/live-access-for-keycloak.jar:/opt/keycloak/providers/live-access-for-keycloak.jar:ro
+      - ./demo/realm.json:/opt/keycloak/data/import/realm.json:ro

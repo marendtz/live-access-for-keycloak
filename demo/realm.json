@@ -62,7 +62,22 @@
             "id.token.claim": "false"
           }
         }
-      ]
+      ],
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "basic",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "offline_access"
+      ],
+      "attributes": {
+        "backchannel.logout.url": "http://localhost:8099/backchannel-logout",
+        "backchannel.logout.session.required": "true"
+      }
     },
     {
       "clientId": "payroll",
@@ -82,6 +97,17 @@
             "id.token.claim": "false"
           }
         }
+      ],
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "basic",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "offline_access"
       ]
     },
     {
@@ -89,7 +115,31 @@
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": true
+      "directAccessGrantsEnabled": true,
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "basic",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "offline_access"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audience-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "api",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
     },
     {
       "clientId": "api",
@@ -123,7 +173,10 @@
         "orders": [
           "edit"
         ]
-      }
+      },
+      "realmRoles": [
+        "default-roles-demo"
+      ]
     },
     {
       "username": "ben",
@@ -138,6 +191,9 @@
           "value": "demo-password",
           "temporary": false
         }
+      ],
+      "realmRoles": [
+        "default-roles-demo"
       ]
     },
     {
@@ -160,7 +216,10 @@
           "view-clients",
           "manage-users"
         ]
-      }
+      },
+      "realmRoles": [
+        "default-roles-demo"
+      ]
     },
     {
       "username": "viewer",
@@ -181,7 +240,10 @@
           "view-users",
           "view-clients"
         ]
-      }
+      },
+      "realmRoles": [
+        "default-roles-demo"
+      ]
     }
   ]
 }
