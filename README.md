@@ -1,0 +1,103 @@
+# Live Access for Keycloak
+
+A Keycloak plugin that shows who is signed in to which app right now, and lets an admin end that access. It is not an official Keycloak project.
+
+![The map of people and apps, with one person selected](docs/screenshot.png)
+
+## Try it
+
+```sh
+mvn package
+docker compose up
+# open http://localhost:8080/realms/demo/live-access and sign in as boss / demo-password
+```
+
+The demo realm has made-up people (anna, ben, boss, viewer, password `demo-password`) and the apps orders, payroll and wiki. Sign people in with the password grant, for example:
+`curl -d grant_type=password -d client_id=orders -d username=anna -d password=demo-password http://localhost:8080/realms/demo/protocol/openid-connect/token`.
+Only the demo realm lets the page's client use that grant (the tests need it). `setup.sh` leaves it off.
+
+## Install
+
+Tested with Keycloak 26.8.2 only.
+
+1. Copy `live-access-for-keycloak.jar` into Keycloak's `providers` folder and restart (run `kc.sh build` first if you use `start --optimized`).
+2. Sign in with `kcadm.sh config credentials ...`, then run `./setup.sh /path/to/keycloak REALM https://login.example.com`. It creates the client `live-access` (public, PKCE S256, no password grant) in that realm.
+3. Open `/realms/REALM/live-access`.
+
+The jar uses internal Keycloak classes, so test it on a copy of your setup first.
+
+### Rights needed
+
+Sign in as a user of that realm with the `realm-management` roles `view-users` and `view-clients` to see the map. To disconnect or block, the person also needs `manage-users`. Only tokens issued to the client `live-access` are accepted. Every refused case is covered by a test.
+
+## Set up your apps
+
+Without more setup, Disconnect ends the Keycloak side only. The app's own session (its cookie) ends right away only if the app has a back-channel logout address. Then Keycloak sends it a signed logout message with the person's `sub` and the session's `sid`.
+
+In the admin console (26.8): Clients, choose the app, Settings, Logout settings. Fill in "Backchannel logout URL", switch on "Backchannel logout session required", then Save. The same with kcadm:
+
+```sh
+kcadm.sh update clients/CLIENT_UUID -r REALM \
+  -s 'attributes."backchannel.logout.url"=https://app.example.com/backchannel-logout' \
+  -s 'attributes."backchannel.logout.session.required"=true'
+```
+
+Keycloak must be able to reach that address. The page shows per connection whether the app is told. If the app does not answer, Disconnect still works.
+
+What the app must do when it receives a POST with a `logout_token`:
+
+1. Verify the signature, the issuer, the audience (its own client id) and the logout event.
+2. Reject a token that has a `nonce`.
+3. End all of its own sessions with that `sid`, or with that `sub` when there is no `sid`.
+
+| What ends at once | Needs |
+| --- | --- |
+| New tokens, refresh tokens, single sign-on | nothing |
+| The app's own session (cookie) | back-channel logout address |
+| A token that is already out there | the API asks Keycloak (introspection) |
+
+## What the buttons do
+
+- **Disconnect** ends one person's access to one app, including permanent (offline) access. Their other apps stay on. They can sign in again.
+- **Sign out everywhere** does the same for all apps.
+- **Block this person** signs out and disables the user. Undo it by enabling the user in the admin console. You cannot block yourself.
+
+Each action is written to Keycloak's admin events, if those are switched on. Dashed lines on the map are permanent (offline) access.
+
+## Stopping a token that is already out there
+
+An access token cannot be called back. An API that only checks the signature keeps accepting it until it expires, one hour in the demo realm. An API that asks Keycloak (token introspection, RFC 7662) refuses it right away. A short cache of a few seconds keeps this fast, and the cache time is the longest delay.
+
+Introspection needs a confidential client, such as `api` in the demo realm. Check the audience too: an active token for another app must still be refused. A short access token lifetime is the simple alternative. The tests show all of this against a real Keycloak.
+
+Libraries (as checked in these versions):
+
+| Library | How |
+| --- | --- |
+| FastMCP 4.2 | `IntrospectionTokenVerifier`, `cache_ttl_seconds` |
+| fastapi-keycloak-middleware 2.0 | `use_introspection_endpoint=True` |
+| python-keycloak 7.1 | `introspect(token)`, add your own cache |
+| Authlib 1.9 | `IntrospectTokenValidator`, you write the request, add your own cache |
+| Spring Security | `opaqueToken` support, also accepts JWTs, add your own cache |
+| PyJWT, python-jose, joserfc | signature only, no introspection |
+
+## Known limits
+
+- Only Keycloak 26.8.2 is tested.
+- Tested with a handful of made-up users on one server, not with large realms or clusters. It reads at most 5000 normal and 5000 offline sessions every 5 seconds and says when it cuts.
+- It shows sign-ins, not everyone who would be allowed to sign in.
+- Rights shown are app (client) roles. Realm roles are not shown.
+- Keycloak replaces the Content-Security-Policy header of the page itself, so the page sets its own policy in a meta tag. The script and style files carry the header.
+- Needs a security review before real use. See `SECURITY.md`.
+
+## Development
+
+Needs JDK 21, Maven, Python 3.13 and an unpacked Keycloak 26.8.2 that you can throw away: the tests put the jar and the demo realm into it and delete its H2 database.
+
+```sh
+mvn package
+pip install -r tests/requirements.txt && playwright install chromium
+KEYCLOAK_HOME=/path/to/keycloak pytest tests
+```
+
+The tests start Keycloak on port 8080 and stop it at the end. Set `LIVE_ACCESS_JAR` to test another jar. See `CONTRIBUTING.md`. Apache-2.0, see `LICENSE`.
