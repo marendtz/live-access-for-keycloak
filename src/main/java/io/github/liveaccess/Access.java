@@ -44,13 +44,16 @@ class Access {
     record Right(String role, Set<String> from) {
     }
 
-    /** One person connected to one app, over all of their sessions. */
+    /**
+     * One person connected to one app, over all of their sessions.
+     * "notified" says whether Keycloak can tell the app about a disconnect (it has a back-channel logout address).
+     */
     record Link(String user, String client, String app, int since, int last, int sessions,
-            boolean permanent, List<Right> rights) {
+            boolean permanent, boolean notified, List<Right> rights) {
 
         Link seenIn(int started, int refreshed, boolean offline) {
             return new Link(user, client, app, Math.min(since, started), Math.max(last, refreshed),
-                    sessions + 1, permanent || offline, rights);
+                    sessions + 1, permanent || offline, notified, rights);
         }
     }
 
@@ -87,12 +90,17 @@ class Access {
                 Link link = links.get(key);
                 if (link == null) {
                     link = new Link(user.getId(), client.getId(), appName(client), Integer.MAX_VALUE, 0, 0,
-                            false, rights(user, client));
+                            false, isNotified(client), rights(user, client));
                 }
                 links.put(key, link.seenIn(clientSession.getStarted(), userSession.getLastSessionRefresh(), offline));
             }
         }
         return sessions.size() >= MAX_SESSIONS;
+    }
+
+    private boolean isNotified(ClientModel client) {
+        String url = ResourceAdminManager.getBackchannelLogoutUrl(session, client);
+        return url != null && !url.isBlank();
     }
 
     private static String appName(ClientModel client) {
@@ -166,10 +174,15 @@ class Access {
         return ended;
     }
 
-    /** Sends the app its logout message. An app that does not answer must not stop the disconnect. */
+    /** Sends the app its logout message: an OIDC back-channel logout token if the app has an address for it. An app that does not answer must not stop the disconnect. */
     private void tellApp(ClientModel client, AuthenticatedClientSessionModel clientSession) {
         try {
-            new ResourceAdminManager(session).logoutClientSession(realm, client, clientSession);
+            ResourceAdminManager manager = new ResourceAdminManager(session);
+            if (isNotified(client)) {
+                manager.logoutClientSessionWithBackchannelLogoutUrl(client, clientSession);
+            } else {
+                manager.logoutClientSession(realm, client, clientSession); // old adapters with an admin URL
+            }
         } catch (RuntimeException e) {
             LOG.warnf("%s did not accept the logout message", client.getClientId());
         }

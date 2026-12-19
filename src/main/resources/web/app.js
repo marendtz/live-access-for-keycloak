@@ -242,10 +242,14 @@ function linkBox(link, byUser) {
   const who = personById(link.user);
   const box = element('div', '', 'link');
   const since = `Since ${ago(link.since)}${link.permanent ? ', permanent access' : ''}`;
-  box.append(element('b', byUser ? link.app : who.name), element('p', since), rightsList(link.rights));
+  box.append(element('b', byUser ? link.app : who.name), element('p', since), rightsList(link.rights),
+    element('p', link.notified ? 'The app is told right away' : 'The app is not told: no logout address set'));
   // Disconnecting the page's own app would only sign the admin out of this page.
   if (who.canManage && link.app !== CLIENT_ID) {
-    const done = `${who.name} is disconnected from ${link.app}, but can sign in again.`;
+    const told = link.notified
+      ? `${link.app} was told to end the session.`
+      : `${link.app} was not told, because it has no logout address, so its own session may stay open.`;
+    const done = `${who.name} is disconnected from ${link.app}, but can sign in again. ${told}`;
     const button = element('button', 'Disconnect', 'cut');
     button.onclick = () => cut(button, 'disconnect', {user: link.user, client: link.client}, done);
     box.append(button);
