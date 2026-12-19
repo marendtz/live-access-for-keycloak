@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Live access</title>
+  <link rel="stylesheet" href="live-access/style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Live access</h1>
+      <p id="sum" aria-live="polite">Signing in…</p>
+    </div>
+    <input id="q" type="search" placeholder="Find a person or app" aria-label="Find a person or app">
+  </header>
+  <main>
+    <section id="map" aria-label="Who is connected to what">
+      <svg id="lines" aria-hidden="true"></svg>
+      <div id="people"></div>
+      <div id="apps"></div>
+    </section>
+    <aside id="side" aria-live="polite"></aside>
+  </main>
+  <p id="note" role="status"></p>
+  <script src="live-access/app.js"></script>
+</body>
+</html>

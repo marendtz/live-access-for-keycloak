@@ -1,0 +1,122 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #14181c);
+  --ink: light-dark(#14181c, #eef2f5);
+  --pale: light-dark(#e6eef2, #222b32);
+  --line: light-dark(#8fa3ae, #556570);
+  --blue: light-dark(#0b5cad, #6db3ff);
+  --red: light-dark(#c8102e, #ff6b7d);
+}
+
+* { box-sizing: border-box; min-width: 0; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.45 system-ui, sans-serif;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  justify-content: space-between;
+  align-items: end;
+  padding: 20px 20px 14px;
+  border-bottom: 4px solid var(--blue);
+}
+
+h1 { font-size: 30px; line-height: 1.1; margin: 0; }
+h2 { font-size: 21px; margin: 0 0 4px; overflow-wrap: anywhere; }
+p { margin: 4px 0; }
+
+input, button {
+  font: inherit;
+  color: inherit;
+  min-height: 42px;
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  background: transparent;
+  padding: 6px 14px;
+}
+
+button { cursor: pointer; text-align: start; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(290px, 1fr);
+  align-items: start;
+}
+
+/* The map: people on the left, apps on the right, lines drawn between them */
+#map {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: min(130px, 18vw);
+  padding: 20px;
+}
+
+#lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#people, #apps { display: grid; gap: 12px; align-content: start; }
+
+#map button {
+  position: relative;
+  width: 100%;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+
+#map button[aria-pressed=true] {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: var(--bg);
+}
+
+#map .dim { opacity: .35; }
+#map small { display: block; font-size: 14px; }
+
+#lines path { fill: none; stroke: var(--line); stroke-width: 1.5; }
+#lines .on { stroke: var(--blue); stroke-width: 3.5; }
+#lines .perm { stroke-dasharray: 7 5; }
+#lines .off { opacity: .2; }
+
+/* The side panel and the message line */
+#side { background: var(--pale); padding: 20px; min-height: 60vh; }
+.link { border-top: 1px solid var(--line); padding: 12px 0; }
+.link b { font-size: 18px; }
+
+.cut {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+ul { margin: 4px 0; padding-left: 20px; }
+
+#note {
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  background: var(--ink);
+  color: var(--bg);
+  padding: 12px 20px;
+}
+
+#note:empty { display: none; }
+
+@media (max-width: 800px) {
+  main { grid-template-columns: minmax(0, 1fr); }
+  #side { min-height: 0; }
+}
