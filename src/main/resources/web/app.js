@@ -3,7 +3,7 @@
 'use strict';
 
 const CLIENT_ID = 'live-access';
-const REFRESH_MS = 5000;
+const REFRESH_MS = 10000;
 const CONFIRM_MS = 4000;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -14,6 +14,7 @@ const apiBase = page.replace(/\/$/, '') + '/';
 let token = null; // {access_token, refresh_token, end}; "end" is when to refresh, in ms
 let data = null; // the last answer of /data
 let selected = null; // {kind: 'user' | 'client', id}
+let refreshing = null; // the running token refresh, shared so that a refresh token is used only once
 let busy = false; // true while a disconnect is being confirmed or sent: no redraws
 
 const $ = id => document.getElementById(id);
@@ -65,7 +66,9 @@ async function requestToken(form) {
 }
 
 async function refreshToken() {
-  return requestToken({grant_type: 'refresh_token', refresh_token: token.refresh_token});
+  refreshing ??= requestToken({grant_type: 'refresh_token', refresh_token: token.refresh_token})
+    .finally(() => { refreshing = null; });
+  return refreshing;
 }
 
 function signInAndWait() {
@@ -94,7 +97,7 @@ function errorText(status) {
 }
 
 async function load() {
-  if (busy) return;
+  if (busy || document.hidden) return;
   try {
     const fresh = await api('data');
     if (busy) return;
@@ -243,12 +246,12 @@ function linkBox(link, byUser) {
   const box = element('div', '', 'link');
   const since = `Since ${ago(link.since)}${link.permanent ? ', permanent access' : ''}`;
   box.append(element('b', byUser ? link.app : who.name), element('p', since), rightsList(link.rights),
-    element('p', link.notified ? 'The app is told right away' : 'The app is not told: no logout address set'));
+    element('p', link.notified ? 'The app gets a logout message' : 'The app gets no logout message: no address set'));
   // Disconnecting the page's own app would only sign the admin out of this page.
-  if (who.canManage && link.app !== CLIENT_ID) {
+  if (who.canManage && link.clientId !== CLIENT_ID) {
     const told = link.notified
-      ? `${link.app} was told to end the session.`
-      : `${link.app} was not told, because it has no logout address, so its own session may stay open.`;
+      ? `Keycloak sent ${link.app} a logout message.`
+      : `${link.app} has no logout address, so its own session may stay open.`;
     const done = `${who.name} is disconnected from ${link.app}, but can sign in again. ${told}`;
     const button = element('button', 'Disconnect', 'cut');
     button.onclick = () => cut(button, 'disconnect', {user: link.user, client: link.client}, done);
@@ -277,10 +280,9 @@ function askToConfirm(button) {
   button.textContent = 'Tap again to confirm';
   busy = true;
   setTimeout(() => {
-    if (button.isConnected && button.dataset.sure) {
-      busy = false;
-      draw();
-    }
+    if (!button.dataset.sure) return; // confirmed in time
+    busy = false;
+    if (button.isConnected) draw();
   }, CONFIRM_MS);
 }
 
@@ -290,7 +292,7 @@ async function cut(button, path, body, done) {
   button.disabled = true;
   try {
     await api(path, body);
-    $('note').textContent = `${done} Apps without the door check may still accept the old token for up to ${tokenLifetime()}.`;
+    $('note').textContent = `${done} APIs that do not ask Keycloak may still accept the old token for up to ${tokenLifetime()}.`;
   } catch (e) {
     $('note').textContent = e.message;
   }
@@ -328,6 +330,7 @@ async function start() {
   addEventListener('resize', () => data && !busy && draw());
   await load();
   setInterval(load, REFRESH_MS);
+  document.addEventListener('visibilitychange', load);
 }
 
 start();

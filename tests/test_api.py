@@ -188,6 +188,18 @@ def test_viewer_sees_but_cannot_change(demo, temp_user):
     assert demo.is_active(tokens)
 
 
+def test_cannot_touch_someone_with_more_admin_rights(demo, boss, temp_user):
+    demo.make_realm_admin(temp_user)
+    tokens = demo.sign_in(temp_user, "orders")
+    ids, _ = demo.overview(boss)
+
+    assert demo.call("disconnect", boss, {"user": ids[temp_user]})[0] == 403
+    assert demo.call("block", boss, {"user": ids[temp_user]})[0] == 403
+    assert demo.is_active(tokens)
+    person = next(p for p in demo.call("data", boss)[1]["people"] if p["name"] == temp_user)
+    assert person["canManage"] is False
+
+
 def test_viewer_is_told_what_they_cannot_manage(demo, temp_user):
     viewer = demo.sign_in("viewer", "live-access")["access_token"]
     sign_in_to(demo, temp_user, "orders")

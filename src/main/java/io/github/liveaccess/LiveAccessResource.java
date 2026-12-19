@@ -14,9 +14,11 @@ import jakarta.ws.rs.core.Response;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import org.keycloak.common.util.Time;
 import org.keycloak.events.admin.OperationType;
 import org.keycloak.models.ClientModel;
+import org.keycloak.models.Constants;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserModel;
@@ -94,7 +96,7 @@ public class LiveAccessResource {
         Access.Snapshot snapshot = access.read();
         List<Person> people = new ArrayList<>();
         for (UserModel user : snapshot.users().values()) {
-            people.add(new Person(user.getId(), user.getUsername(), caller.is(user), caller.can().users().canManage(user)));
+            people.add(new Person(user.getId(), user.getUsername(), caller.is(user), canManage(caller, user)));
         }
         Data data = new Data(realm.getName(), people, snapshot.links(), Time.currentTime(),
                 realm.getAccessTokenLifespan(), snapshot.cut());
@@ -108,7 +110,7 @@ public class LiveAccessResource {
     public Response disconnect(Order order) {
         Caller caller = caller();
         UserModel user = person(order);
-        caller.can().users().requireManage(user);
+        requireManage(caller, user);
         int ended;
         if (order.client() == null) {
             ended = access.endEverywhere(user);
@@ -126,7 +128,7 @@ public class LiveAccessResource {
     public Response block(Order order) {
         Caller caller = caller();
         UserModel user = person(order);
-        caller.can().users().requireManage(user);
+        requireManage(caller, user);
         if (caller.is(user)) {
             throw new BadRequestException();
         }
@@ -150,6 +152,24 @@ public class LiveAccessResource {
         can.users().requireView();
         can.clients().requireView();
         return new Caller(auth, can);
+    }
+
+    private void requireManage(Caller caller, UserModel user) {
+        if (!canManage(caller, user)) {
+            throw new ForbiddenException();
+        }
+    }
+
+    /** Stricter than Keycloak itself: nobody can end the access of a person who has more admin rights. */
+    private boolean canManage(Caller caller, UserModel user) {
+        return caller.can().users().canManage(user) && !hasMoreAdminRights(user, caller.auth().getUser());
+    }
+
+    private boolean hasMoreAdminRights(UserModel user, UserModel than) {
+        return Stream.of(realm.getClientByClientId(Constants.REALM_MANAGEMENT_CLIENT_ID), realm.getMasterAdminClient())
+                .filter(client -> client != null && realm.equals(client.getRealm()))
+                .flatMap(ClientModel::getRolesStream)
+                .anyMatch(role -> user.hasRole(role) && !than.hasRole(role));
     }
 
     private UserModel person(Order order) {

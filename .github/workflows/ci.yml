@@ -2,13 +2,16 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 env:
   KEYCLOAK_VERSION: 26.8.2
+  KEYCLOAK_SHA256: 321ffee62ec28fab18fe885d8cd62cc814edce72a35cd062dc81b504c1a406b3
 
 jobs:
   test:
@@ -29,9 +32,13 @@ jobs:
       - name: Download Keycloak
         run: |
           curl -fsSL -o keycloak.zip "https://github.com/keycloak/keycloak/releases/download/${KEYCLOAK_VERSION}/keycloak-${KEYCLOAK_VERSION}.zip"
+          echo "${KEYCLOAK_SHA256}  keycloak.zip" | sha256sum --check
           unzip -q keycloak.zip -d "$RUNNER_TEMP"
       - run: pip install -r tests/requirements.txt
       - run: playwright install --with-deps chromium
-      - run: pytest tests
-        env:
-          KEYCLOAK_HOME: ${{ runner.temp }}/keycloak-${{ env.KEYCLOAK_VERSION }}
+      - run: KEYCLOAK_HOME="$RUNNER_TEMP/keycloak-$KEYCLOAK_VERSION" pytest tests
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jar
+          path: target/live-access-for-keycloak.jar
+          if-no-files-found: error

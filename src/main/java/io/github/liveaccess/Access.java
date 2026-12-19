@@ -1,5 +1,6 @@
 package io.github.liveaccess;
 
+import jakarta.ws.rs.core.Response;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -48,11 +49,11 @@ class Access {
      * One person connected to one app, over all of their sessions.
      * "notified" says whether Keycloak can tell the app about a disconnect (it has a back-channel logout address).
      */
-    record Link(String user, String client, String app, int since, int last, int sessions,
+    record Link(String user, String client, String clientId, String app, int since, int last, int sessions,
             boolean permanent, boolean notified, List<Right> rights) {
 
         Link seenIn(int started, int refreshed, boolean offline) {
-            return new Link(user, client, app, Math.min(since, started), Math.max(last, refreshed),
+            return new Link(user, client, clientId, app, Math.min(since, started), Math.max(last, refreshed),
                     sessions + 1, permanent || offline, notified, rights);
         }
     }
@@ -89,8 +90,8 @@ class Access {
                 String key = user.getId() + " " + client.getId();
                 Link link = links.get(key);
                 if (link == null) {
-                    link = new Link(user.getId(), client.getId(), appName(client), Integer.MAX_VALUE, 0, 0,
-                            false, isNotified(client), rights(user, client));
+                    link = new Link(user.getId(), client.getId(), client.getClientId(), appName(client),
+                            Integer.MAX_VALUE, 0, 0, false, isNotified(client), rights(user, client));
                 }
                 links.put(key, link.seenIn(clientSession.getStarted(), userSession.getLastSessionRefresh(), offline));
             }
@@ -174,14 +175,15 @@ class Access {
         return ended;
     }
 
-    /** Sends the app its logout message: an OIDC back-channel logout token if the app has an address for it. An app that does not answer must not stop the disconnect. */
+    /** Sends the OIDC back-channel logout message. An app that does not answer must not stop the disconnect. */
     private void tellApp(ClientModel client, AuthenticatedClientSessionModel clientSession) {
-        try {
-            ResourceAdminManager manager = new ResourceAdminManager(session);
-            if (isNotified(client)) {
-                manager.logoutClientSessionWithBackchannelLogoutUrl(client, clientSession);
-            } else {
-                manager.logoutClientSession(realm, client, clientSession); // old adapters with an admin URL
+        if (!isNotified(client)) {
+            return;
+        }
+        try (Response answer = new ResourceAdminManager(session)
+                .logoutClientSessionWithBackchannelLogoutUrl(client, clientSession)) {
+            if (answer == null || answer.getStatusInfo().getFamily() != Response.Status.Family.SUCCESSFUL) {
+                LOG.warnf("%s did not accept the logout message", client.getClientId());
             }
         } catch (RuntimeException e) {
             LOG.warnf("%s did not accept the logout message", client.getClientId());

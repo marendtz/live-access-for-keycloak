@@ -66,7 +66,7 @@ def test_disconnect_asks_twice_then_removes_the_app(demo, open_page, temp_user):
     page.wait_for_selector("#note:not(:empty)")
 
     assert f"{temp_user} is disconnected from wiki" in page.inner_text("#note")
-    assert "wiki was not told" in page.inner_text("#note")
+    assert "wiki has no logout address" in page.inner_text("#note")
     expect(page.locator("#side")).not_to_contain_text("wiki")
     assert not demo.is_active(wiki)
     assert "code=" not in page.url
@@ -82,12 +82,24 @@ def test_first_click_changes_nothing(demo, open_page, temp_user):
     assert demo.is_active(tokens)
 
 
+def test_keeps_updating_after_an_abandoned_confirmation(demo, open_page, temp_user):
+    demo.sign_in(temp_user, "wiki")
+    page = open_page("boss")
+    page.locator("#people button", has_text=temp_user).click()
+    page.locator(".link", has_text="wiki").locator(".cut").click()
+    page.locator("#people button", has_text="boss").click()  # changes their mind
+
+    demo.sign_in(temp_user, "orders")
+
+    expect(page.locator("#people button", has_text=temp_user)).to_contain_text("2 apps", timeout=20000)
+
+
 def test_viewer_gets_no_buttons(demo, open_page, temp_user):
     demo.sign_in(temp_user, "wiki")
     page = open_page("viewer")
     page.locator("#people button", has_text=temp_user).click()
     assert "wiki" in page.inner_text("#side")
-    assert "The app is not told: no logout address set" in page.inner_text("#side")
+    assert "The app gets no logout message: no address set" in page.inner_text("#side")
     assert page.locator("#side .cut").count() == 0
 
 

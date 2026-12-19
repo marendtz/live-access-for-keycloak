@@ -28,7 +28,7 @@ The jar uses internal Keycloak classes, so test it on a copy of your setup first
 
 ### Rights needed
 
-Sign in as a user of that realm with the `realm-management` roles `view-users` and `view-clients` to see the map. To disconnect or block, the person also needs `manage-users`. Only tokens issued to the client `live-access` are accepted. Every refused case is covered by a test.
+Sign in as a user of that realm with the `realm-management` roles `view-users` and `view-clients` to see the map. To disconnect or block, the person also needs `manage-users`. Only tokens issued to the client `live-access` are accepted. Nobody can disconnect or block a person who has more `realm-management` rights than they have.
 
 ## Set up your apps
 
@@ -42,7 +42,7 @@ kcadm.sh update clients/CLIENT_UUID -r REALM \
   -s 'attributes."backchannel.logout.session.required"=true'
 ```
 
-Keycloak must be able to reach that address. The page shows per connection whether the app is told. If the app does not answer, Disconnect still works.
+Keycloak must be able to reach that address. The page shows per connection whether the app gets a logout message. If the app does not answer, Disconnect still works.
 
 What the app must do when it receives a POST with a `logout_token`:
 
@@ -52,13 +52,13 @@ What the app must do when it receives a POST with a `logout_token`:
 
 | What ends at once | Needs |
 | --- | --- |
-| New tokens, refresh tokens, single sign-on | nothing |
+| Refreshing: the app needs a new sign-in to get more tokens | nothing |
 | The app's own session (cookie) | back-channel logout address |
 | A token that is already out there | the API asks Keycloak (introspection) |
 
 ## What the buttons do
 
-- **Disconnect** ends one person's access to one app, including permanent (offline) access. Their other apps stay on. They can sign in again.
+- **Disconnect** ends one person's access to one app, including permanent (offline) access. Their other apps stay on. They can sign in again, and while they are still signed in to Keycloak, even without a password. Use Block to keep someone out.
 - **Sign out everywhere** does the same for all apps.
 - **Block this person** signs out and disables the user. Undo it by enabling the user in the admin console. You cannot block yourself.
 
@@ -84,10 +84,12 @@ Libraries (as checked in these versions):
 ## Known limits
 
 - Only Keycloak 26.8.2 is tested.
-- Tested with a handful of made-up users on one server, not with large realms or clusters. It reads at most 5000 normal and 5000 offline sessions every 5 seconds and says when it cuts.
+- Tested with a handful of made-up users on one server, not with large realms or clusters. It reads at most 5000 normal and 5000 offline sessions every 10 seconds while the page is visible, and says when it cuts.
 - It shows sign-ins, not everyone who would be allowed to sign in.
 - Rights shown are app (client) roles. Realm roles are not shown.
 - Keycloak replaces the Content-Security-Policy header of the page itself, so the page sets its own policy in a meta tag. The script and style files carry the header.
+- An app that a person only reaches through permanent (offline) access gets no logout message. The access itself ends.
+- The page says that a logout message was sent, not that the app acted on it. Keycloak logs a warning if the app does not answer.
 - Needs a security review before real use. See `SECURITY.md`.
 
 ## Development

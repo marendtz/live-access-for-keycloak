@@ -142,6 +142,12 @@ class Demo:
         assert status == 201
         return name
 
+    def make_realm_admin(self, name):
+        user = self.admin(f"users?username={name}&exact=true")[1][0]["id"]
+        client = self.admin("clients?clientId=realm-management")[1][0]["id"]
+        role = self.admin(f"clients/{client}/roles/realm-admin")[1]
+        assert self.admin(f"users/{user}/role-mappings/clients/{client}", [role])[0] == 204
+
     def delete_user(self, user_id):
         request = urllib.request.Request(f"{BASE}/admin/realms/demo/users/{user_id}", method="DELETE",
                                          headers={"Authorization": "Bearer " + self.admin_token()})
