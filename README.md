@@ -32,7 +32,7 @@ The plugin is one jar that runs inside Keycloak. There is no second server and n
 
 | Live Access | Keycloak |
 | --- | --- |
-| 0.1 | 26.8 (tested with 26.8.2) |
+| 0.1 | 26.8 (tested with 26.8.3) |
 
 **1. Add the jar.** Try it on a copy of your setup first.
 
@@ -46,12 +46,12 @@ cp live-access-for-keycloak.jar /opt/keycloak/providers/
 With containers, put the jar into your own image. For Kubernetes, use that image in your deployment or in the Keycloak operator's `spec.image`:
 
 ```dockerfile
-FROM quay.io/keycloak/keycloak:26.8.2 AS builder
+FROM quay.io/keycloak/keycloak:26.8.3 AS builder
 # Set your own build options here, for example: ENV KC_DB=postgres
 COPY --chown=keycloak:keycloak --chmod=644 live-access-for-keycloak.jar /opt/keycloak/providers/
 RUN /opt/keycloak/bin/kc.sh build
 
-FROM quay.io/keycloak/keycloak:26.8.2
+FROM quay.io/keycloak/keycloak:26.8.3
 COPY --from=builder /opt/keycloak/ /opt/keycloak/
 ENTRYPOINT ["/opt/keycloak/bin/kc.sh"]
 ```
@@ -142,7 +142,7 @@ Libraries (as checked in these versions):
 
 ## Known limits
 
-- Only Keycloak 26.8.2 is tested.
+- Only Keycloak 26.8.3 is tested.
 - Tested with a handful of made-up users on one server, not with large realms or clusters. It reads at most 5000 normal and 5000 offline sessions every 10 seconds while the page is visible, and says when it cuts.
 - It shows sign-ins, not everyone who would be allowed to sign in.
 - "More `realm-management` rights" counts roles only. Rights given through fine-grained admin permissions do not count, and in the master realm neither do rights over other realms. Use the page in your app realms, not in master.
@@ -157,7 +157,7 @@ Open an issue, with your Keycloak version and what you expected. For security pr
 
 ## Development
 
-Needs JDK 21, Maven, Python 3.13 and an unpacked Keycloak 26.8.2 that you can throw away: the tests put the jar and the demo realm into it and delete its H2 database.
+Needs JDK 21, Maven, Python 3.13 and an unpacked Keycloak 26.8.3 that you can throw away: the tests put the jar and the demo realm into it and delete its H2 database.
 
 The dev container in `.devcontainer/` (VS Code, JetBrains, Codespaces) sets all of this up, with `KEYCLOAK_HOME` already set. Run the `docker compose` demo on your own computer.
 

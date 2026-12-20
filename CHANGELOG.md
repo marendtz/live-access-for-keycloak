@@ -10,4 +10,5 @@ First release.
 - Actions are written to the admin events.
 - Install guide for servers, containers and Kubernetes, and how to remove the plugin.
 - Releases carry a signed proof of which source and build made the jar.
-- Demo realm and `docker compose` setup, tested against Keycloak 26.8.2.
+- Demo realm and `docker compose` setup, tested against Keycloak 26.8.3.
+- Dev container for contributors, with the same versions as CI.

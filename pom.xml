@@ -22,7 +22,7 @@
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.release>17</maven.compiler.release>
-    <keycloak.version>26.8.2</keycloak.version>
+    <keycloak.version>26.8.3</keycloak.version>
   </properties>
 
   <dependencies>

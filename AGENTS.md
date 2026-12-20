@@ -4,7 +4,7 @@
 
 ## Setup
 
-Work in the dev container (`.devcontainer/`). It has JDK 21, Maven, Python 3.13, Chromium and a throwaway Keycloak 26.8.2 in `$KEYCLOAK_HOME`. A change under `.devcontainer/` needs a rebuild of the container: say so, do not claim it is active.
+Work in the dev container (`.devcontainer/`). It has JDK 21, Maven, Python 3.13, Chromium and a throwaway Keycloak 26.8.3 in `$KEYCLOAK_HOME`. A change under `.devcontainer/` needs a rebuild of the container: say so, do not claim it is active.
 
 ## Done means checked
 

@@ -67,7 +67,7 @@ def _wait_for_keycloak(process):
 def keycloak(tmp_path_factory):
     home = os.environ.get("KEYCLOAK_HOME")
     if not home:
-        pytest.exit("Set KEYCLOAK_HOME to an unpacked Keycloak 26.8.2", returncode=2)
+        pytest.exit("Set KEYCLOAK_HOME to an unpacked Keycloak 26.8.3", returncode=2)
     home = pathlib.Path(home)
     jar = pathlib.Path(os.environ.get("LIVE_ACCESS_JAR", ROOT / "target/live-access-for-keycloak.jar"))
     installed_jar = home / "providers" / jar.name
