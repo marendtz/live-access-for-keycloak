@@ -67,7 +67,7 @@ sh setup.sh /opt/keycloak REALM https://login.example.com
 
 To update, replace the jar and build again. To remove it, delete the jar, build again and delete the client `live-access`. Nobody loses access by that, only the page is gone.
 
-To check that a jar was built by this project: `gh attestation verify live-access-for-keycloak.jar --repo OWNER/live-access-for-keycloak`
+To check that a jar was built by this project: `gh attestation verify live-access-for-keycloak.jar --repo marendtz/live-access-for-keycloak`
 
 ### Who can use the page
 
@@ -107,7 +107,7 @@ What the app must do when it receives a POST with a `logout_token`:
 2. Reject a token that has a `nonce`.
 3. End all of its own sessions with that `sid`, or with that `sub` when there is no `sid`.
 
-For Python apps (FastAPI, Starlette, FastMCP), [backchannel-logout](https://github.com/OWNER/backchannel-logout) does this, and also refuses tokens that are already out there. Spring Security (`oidcLogout` with `backChannel`) and Quarkus (`quarkus.oidc.logout.backchannel.path`) have it built in.
+For Python apps (FastAPI, Starlette, FastMCP), [backchannel-logout](https://github.com/marendtz/backchannel-logout) does this, and also refuses tokens that are already out there. Spring Security (`oidcLogout` with `backChannel`) and Quarkus (`quarkus.oidc.logout.backchannel.path`) have it built in.
 
 | What ends at once | Needs |
 | --- | --- |
