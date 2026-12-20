@@ -22,7 +22,7 @@ Keycloak can end all sessions of one person (Users, the person, Sessions, "Logou
 
 - one map of people, apps and where their rights come from
 - ending one person's access to one app while the rest keeps working
-- permanent (offline) access in the same view. In Keycloak 26.8.2, "Logout all sessions" of a person leaves it alive, and you revoke it on the realm's Sessions page.
+- permanent (offline) access in the same view. In Keycloak 26.8, "Logout all sessions" of a person makes their offline tokens unusable but leaves the offline sessions listed, here and on the realm's Sessions page, until you disconnect or revoke them.
 
 Disconnecting does not take rights away. To keep a person out of an app, remove their rights or group first, then disconnect.
 
