@@ -16,6 +16,16 @@ The demo realm has made-up people (anna, ben, boss, viewer, password `demo-passw
 `curl -d grant_type=password -d client_id=orders -d username=anna -d password=demo-password http://localhost:8080/realms/demo/protocol/openid-connect/token`.
 Only the demo realm lets the page's client use that grant (the tests need it). `setup.sh` leaves it off.
 
+## What Keycloak already does
+
+Keycloak can end all sessions of one person (Users, the person, Sessions, "Logout all sessions") or of everyone (Sessions, "Sign out all active sessions"). If that is all you need, you do not need this plugin. It adds:
+
+- one map of people, apps and where their rights come from
+- ending one person's access to one app while the rest keeps working
+- permanent (offline) access in the same view. In Keycloak 26.8.2, "Logout all sessions" of a person leaves it alive, and you revoke it on the realm's Sessions page.
+
+Disconnecting does not take rights away. To keep a person out of an app, remove their rights or group first, then disconnect.
+
 ## Install
 
 The plugin is one jar that runs inside Keycloak. There is no second server and no database. Get `live-access-for-keycloak.jar` and `setup.sh` from the releases.
