@@ -12,3 +12,7 @@ updates:
     directory: /tests
     schedule:
       interval: weekly
+  - package-ecosystem: devcontainers
+    directory: /
+    schedule:
+      interval: weekly

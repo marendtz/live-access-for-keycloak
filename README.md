@@ -158,6 +158,8 @@ Open an issue, with your Keycloak version and what you expected. For security pr
 
 Needs JDK 21, Maven, Python 3.13 and an unpacked Keycloak 26.8.2 that you can throw away: the tests put the jar and the demo realm into it and delete its H2 database.
 
+The dev container in `.devcontainer/` (VS Code, JetBrains, Codespaces) sets all of this up, with `KEYCLOAK_HOME` already set. Run the `docker compose` demo on your own computer.
+
 ```sh
 mvn package
 pip install -r tests/requirements.txt && playwright install chromium
