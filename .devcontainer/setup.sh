@@ -10,7 +10,12 @@ KEYCLOAK_SHA256=288125e5bcb833cd4fee47deeee4a01ede0d5100d2a024cd50f0955df077b726
 sudo rm -f /etc/apt/sources.list.d/yarn.list
 
 pip install -r tests/requirements.txt
-python -m playwright install --with-deps chromium
+# Playwright's download server often drops connections: try three times.
+for attempt in 1 2 3; do
+  python -m playwright install --with-deps chromium && break
+  [ "$attempt" = 3 ] && exit 1
+  sleep 10
+done
 
 if [ ! -d "$KEYCLOAK_HOME" ]; then
   zip=$(mktemp)
