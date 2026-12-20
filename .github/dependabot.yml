@@ -8,6 +8,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Keycloak brings these at run time. They must stay at the versions of the Keycloak in keycloak.version.
+      - dependency-name: jakarta.ws.rs:jakarta.ws.rs-api
+      - dependency-name: org.jboss.logging:jboss-logging
   - package-ecosystem: pip
     directory: /tests
     schedule:

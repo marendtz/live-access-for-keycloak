@@ -145,6 +145,7 @@ Libraries (as checked in these versions):
 - Only Keycloak 26.8.2 is tested.
 - Tested with a handful of made-up users on one server, not with large realms or clusters. It reads at most 5000 normal and 5000 offline sessions every 10 seconds while the page is visible, and says when it cuts.
 - It shows sign-ins, not everyone who would be allowed to sign in.
+- "More `realm-management` rights" counts roles only. Rights given through fine-grained admin permissions do not count, and in the master realm neither do rights over other realms. Use the page in your app realms, not in master.
 - Rights shown are app (client) roles. Realm roles are not shown.
 - Keycloak replaces the Content-Security-Policy header of the page itself, so the page sets its own policy in a meta tag. The script and style files carry the header.
 - The page says that a logout message was sent, not that the app acted on it. Keycloak logs a warning if the app does not answer.
