@@ -96,6 +96,7 @@ def keycloak(tmp_path_factory):
         installed_realm.unlink(missing_ok=True)
         installed_realm.parent.rmdir()
         shutil.rmtree(home / "data/h2", ignore_errors=True)
+        log.close()
 
 
 class Demo:
