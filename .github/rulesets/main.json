@@ -38,6 +38,9 @@
           },
           {
             "context": "secrets"
+          },
+          {
+            "context": "workflows"
           }
         ]
       }

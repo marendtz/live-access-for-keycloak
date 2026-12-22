@@ -13,10 +13,11 @@ New Keycloak versions are supported when CI tests them.
 
 ## Pull requests
 
-Work on a branch and open a pull request. `test` and `secrets` must be green before merging. Once per clone, run `git config core.hooksPath .githooks`, which blocks accidental pushes to `main`.
+Work on a branch and open a pull request. `test`, `secrets` and `workflows` must be green before merging. Once per clone, run `git config core.hooksPath .githooks`, which blocks accidental pushes to `main`.
 
 GitHub enforces this only on a paid plan while the repository is private. Once it is public or upgraded, switch it on once:
 
 ```sh
 gh api -X POST repos/marendtz/live-access-for-keycloak/rulesets --input .github/rulesets/main.json
+gh api -X POST repos/marendtz/live-access-for-keycloak/rulesets --input .github/rulesets/tags.json
 ```
