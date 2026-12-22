@@ -1,0 +1,38 @@
+name: Bug
+description: Something does not work as the README says.
+labels: [bug]
+body:
+  - type: input
+    id: keycloak
+    attributes:
+      label: Keycloak version
+      placeholder: "26.8.3"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Live Access version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: did
+    attributes:
+      label: What you did
+      description: Steps, so that someone else can do the same.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened instead
+      description: Error messages or log lines. Remove tokens, secrets and personal data first.
+    validations:
+      required: true
