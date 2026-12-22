@@ -1,5 +1,7 @@
 # Live Access for Keycloak
 
+[![CI](https://github.com/marendtz/live-access-for-keycloak/actions/workflows/ci.yml/badge.svg)](https://github.com/marendtz/live-access-for-keycloak/actions/workflows/ci.yml)
+
 A Keycloak plugin that shows who is signed in to which app right now, and lets an admin end that access. It is a community project, not made or endorsed by the Keycloak project. Keycloak™ is a trademark of The Linux Foundation.
 
 ![The map of people and apps, with one person selected](docs/screenshot.png)
@@ -28,7 +30,7 @@ Disconnecting does not take rights away. To keep a person out of an app, remove 
 
 ## Install
 
-The plugin is one jar that runs inside Keycloak. There is no second server and no database. Get `live-access-for-keycloak.jar` and `setup.sh` from the releases.
+The plugin is one jar that runs inside Keycloak. There is no second server and no database. Get `live-access-for-keycloak.jar` and `setup.sh` from the [latest release](https://github.com/marendtz/live-access-for-keycloak/releases/latest).
 
 | Live Access | Keycloak |
 | --- | --- |
