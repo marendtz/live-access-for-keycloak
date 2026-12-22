@@ -4,10 +4,14 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown: # skip brand-new versions: a hijacked release is usually caught within days
+      default-days: 7
   - package-ecosystem: maven
     directory: /
     schedule:
       interval: weekly
+    cooldown: # skip brand-new versions: a hijacked release is usually caught within days
+      default-days: 7
     ignore:
       # Keycloak brings these at run time. They must stay at the versions of the Keycloak in keycloak.version.
       - dependency-name: jakarta.ws.rs:jakarta.ws.rs-api
@@ -16,7 +20,11 @@ updates:
     directory: /tests
     schedule:
       interval: weekly
+    cooldown: # skip brand-new versions: a hijacked release is usually caught within days
+      default-days: 7
   - package-ecosystem: devcontainers
     directory: /
     schedule:
       interval: weekly
+    cooldown: # skip brand-new versions: a hijacked release is usually caught within days
+      default-days: 7
