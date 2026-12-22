@@ -4,7 +4,9 @@
 
 A Keycloak plugin that shows who is signed in to which app right now, and lets an admin end that access. It is a community project, not made or endorsed by the Keycloak project. Keycloak™ is a trademark of The Linux Foundation.
 
-![The map of people and apps, with one person selected](docs/screenshot.png)
+https://github.com/user-attachments/assets/953798f1-9db3-4bea-b19e-1ae0f8e8857e
+
+*One minute: a stolen laptop, the map of who is signed in where, one click to disconnect, and the app refusing the old token at once (with [backchannel-logout](https://github.com/marendtz/backchannel-logout)).*
 
 ## Try it
 
