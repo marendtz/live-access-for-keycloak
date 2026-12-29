@@ -172,3 +172,5 @@ KEYCLOAK_HOME=/path/to/keycloak pytest tests
 ```
 
 The tests start Keycloak on port 8080 and stop it at the end. Set `LIVE_ACCESS_JAR` to test another jar. See `CONTRIBUTING.md`. Apache-2.0, see `LICENSE`.
+
+Copyright 2026 Maren Dietzel. Built with the help of Claude (Anthropic). I review and test the changes and am responsible for this project.
