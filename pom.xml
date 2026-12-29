@@ -6,7 +6,7 @@
 
   <groupId>io.github.liveaccess</groupId>
   <artifactId>live-access-for-keycloak</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
   <packaging>jar</packaging>
 
   <name>Live Access for Keycloak</name>

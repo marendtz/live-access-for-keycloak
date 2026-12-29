@@ -2,7 +2,11 @@
 
 [![CI](https://github.com/marendtz/live-access-for-keycloak/actions/workflows/ci.yml/badge.svg)](https://github.com/marendtz/live-access-for-keycloak/actions/workflows/ci.yml)
 
-A Keycloak plugin that shows who is signed in to which app right now, and lets an admin end that access. It is a community project, not made or endorsed by the Keycloak project. Keycloak™ is a trademark of The Linux Foundation.
+**See who is logged in to which app in Keycloak, and log a user out of a single application.**
+
+Live Access is a Keycloak extension (plugin) for admins. It shows active user sessions on one page, by person and by app, including offline sessions. You can end one person's access to one app while their other apps keep working, sign them out everywhere, or block them.
+
+It is a community project, not made or endorsed by the Keycloak project. Keycloak™ is a trademark of The Linux Foundation.
 
 https://github.com/user-attachments/assets/953798f1-9db3-4bea-b19e-1ae0f8e8857e
 
