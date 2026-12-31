@@ -1,39 +1,7 @@
 """The page in a real browser."""
-import pytest
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import expect
 
-from conftest import BASE, PASSWORD, REALM_URL
-
-
-@pytest.fixture(scope="module")
-def browser():
-    with sync_playwright() as playwright:
-        chromium = playwright.chromium.launch(args=["--no-proxy-server"])
-        yield chromium
-        chromium.close()
-
-
-@pytest.fixture
-def open_page(browser):
-    """Opens the page and signs in as the given person. Collects console errors and requests."""
-    context = browser.new_context(viewport={"width": 1060, "height": 720})
-    page = context.new_page()
-    page.errors = []
-    page.requests = []
-    page.on("pageerror", lambda error: page.errors.append(str(error)))
-    page.on("console", lambda message: message.type == "error" and page.errors.append(message.text))
-    page.on("request", lambda request: page.requests.append(request.url))
-
-    def open_as(username):
-        page.goto(f"{REALM_URL}/live-access")
-        page.fill("#username", username)
-        page.fill("#password", PASSWORD)
-        page.click("#kc-login")
-        page.wait_for_selector("#people button")
-        return page
-
-    yield open_as
-    context.close()
+from conftest import BASE
 
 
 def test_shows_people_and_apps(demo, open_page, temp_user):
