@@ -13,12 +13,13 @@ const apiBase = page.replace(/\/$/, '') + '/';
 
 let token = null; // {access_token, refresh_token, end}; "end" is when to refresh, in ms
 let data = null; // the last answer of /data
+let people = new Map(); // the people of the last answer, by id
 let selected = null; // {kind: 'user' | 'client', id}
 let refreshing = null; // the running token refresh, shared so that a refresh token is used only once
 let busy = false; // true while a disconnect is being confirmed or sent: no redraws
 
 const $ = id => document.getElementById(id);
-const personById = id => data.people.find(p => p.id === id);
+const personById = id => people.get(id);
 
 function element(tag, text, className) {
   const e = document.createElement(tag);
@@ -102,6 +103,7 @@ async function load() {
     const fresh = await api('data');
     if (busy) return;
     data = fresh;
+    people = new Map(data.people.map(p => [p.id, p]));
     if (selected && !data.links.some(l => l[selected.kind] === selected.id)) selected = null;
     draw();
   } catch (e) {
@@ -145,8 +147,7 @@ function select(kind, id) {
   draw();
 }
 
-function node(kind, id, name, count, links) {
-  const lit = !selected || links.some(l => isHot(l) && l[kind] === id);
+function node(kind, id, name, count, lit) {
   const button = element('button', name, lit ? '' : 'dim');
   button.append(element('small', count));
   button.dataset.id = id;
@@ -155,28 +156,31 @@ function node(kind, id, name, count, links) {
   return button;
 }
 
+/** How many links each person or app has, and which of them belong to the selection. */
+function countLinks(links, kind) {
+  const counts = new Map();
+  links.forEach(l => counts.set(l[kind], (counts.get(l[kind]) || 0) + 1));
+  return {counts, hot: new Set(links.filter(isHot).map(l => l[kind]))};
+}
+
 function drawNodes(links) {
-  const users = [...new Set(links.map(l => l.user))]
-    .sort((a, b) => personById(a).name.localeCompare(personById(b).name));
-  const apps = [...new Map(links.map(l => [l.client, l.app]))]
-    .sort((a, b) => a[1].localeCompare(b[1]));
-  $('people').replaceChildren(...users.map(id => {
-    const count = plural(links.filter(l => l.user === id).length, 'app', 'apps');
-    return node('user', id, personById(id).name, count, links);
-  }));
-  $('apps').replaceChildren(...apps.map(([id, app]) => {
-    const count = plural(links.filter(l => l.client === id).length, 'person', 'people');
-    return node('client', id, app, count, links);
-  }));
+  const users = countLinks(links, 'user');
+  const apps = countLinks(links, 'client');
+  const names = new Map(links.map(l => [l.client, l.app]));
+  const byName = new Intl.Collator().compare;
+  $('people').replaceChildren(...[...users.counts]
+    .sort(([a], [b]) => byName(personById(a).name, personById(b).name))
+    .map(([id, count]) => node('user', id, personById(id).name, plural(count, 'app', 'apps'),
+      !selected || users.hot.has(id))));
+  $('apps').replaceChildren(...[...apps.counts]
+    .sort(([a], [b]) => byName(names.get(a), names.get(b)))
+    .map(([id, count]) => node('client', id, names.get(id), plural(count, 'person', 'people'),
+      !selected || apps.hot.has(id))));
 }
 
-function nodeBox(id) {
-  return document.querySelector(`#map [data-id="${CSS.escape(id)}"]`).getBoundingClientRect();
-}
-
-function line(link, origin) {
-  const from = nodeBox(link.user);
-  const to = nodeBox(link.client);
+function line(link, origin, boxes) {
+  const from = boxes.get(link.user);
+  const to = boxes.get(link.client);
   const x1 = from.right - origin.left;
   const x2 = to.left - origin.left;
   const y1 = from.top + from.height / 2 - origin.top;
@@ -191,7 +195,9 @@ function line(link, origin) {
 
 function drawLines(links) {
   const origin = $('map').getBoundingClientRect();
-  $('lines').replaceChildren(...links.map(l => line(l, origin)));
+  const boxes = new Map([...document.querySelectorAll('#map [data-id]')]
+    .map(e => [e.dataset.id, e.getBoundingClientRect()]));
+  $('lines').replaceChildren(...links.map(l => line(l, origin, boxes)));
 }
 
 function drawSummary() {
