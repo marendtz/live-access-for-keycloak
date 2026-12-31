@@ -5,6 +5,7 @@
 No change to how the plugin works.
 
 - Built and tested against Keycloak 26.8.4, a security release. Update your Keycloak: the install guide and the demo now use this version.
+- README: Keycloak 26.8.4 itself now ends offline sessions with "Logout all sessions". 26.8.3 left them listed.
 
 ## 0.1.1 (2026-12-29)
 
