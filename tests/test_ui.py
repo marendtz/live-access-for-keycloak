@@ -110,3 +110,23 @@ def test_does_not_scroll_sideways_on_a_phone(demo, open_page, temp_user):
     page.set_viewport_size({"width": 375, "height": 900})
     page.wait_for_timeout(300)
     assert page.evaluate("document.documentElement.scrollWidth") <= 375
+
+
+def test_draws_thousands_of_people_without_freezing(open_page):
+    page = open_page("boss")
+    people = [{"id": f"u{n}", "name": f"person-{n:04}", "you": False, "canManage": True} for n in range(6000)]
+    links = [{"user": f"u{n}", "client": f"c{n % 3}", "clientId": f"app-{n % 3}", "app": f"app-{n % 3}",
+              "since": 0, "last": 0, "sessions": 1, "permanent": False, "notified": False, "rights": []}
+             for n in range(6000)]
+    page.route("**/live-access/data", lambda route: route.fulfill(json={
+        "realm": "big", "people": people, "links": links, "now": 60, "tokenSeconds": 60, "cut": False}))
+    page.reload()
+    expect(page.locator("#people button")).to_have_count(6000)
+
+    milliseconds = page.evaluate("() => { const start = performance.now(); draw(); return performance.now() - start; }")
+
+    print(f"drawing 6000 people took {milliseconds:.0f} ms")
+    assert milliseconds < 1000
+    assert page.locator("#lines path").count() == 6000
+    assert page.inner_text("#apps button >> nth=0").split("\n") == ["app-0", "2000 people"]
+    assert page.locator("#people button").first.inner_text().split("\n") == ["person-0000", "1 app"]
