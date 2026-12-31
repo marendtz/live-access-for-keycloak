@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -21,6 +22,7 @@ import org.keycloak.models.RealmModel;
 import org.keycloak.models.RoleModel;
 import org.keycloak.models.UserModel;
 import org.keycloak.models.UserSessionModel;
+import org.keycloak.models.utils.KeycloakModelUtils;
 import org.keycloak.services.managers.AuthenticationManager;
 import org.keycloak.services.managers.ResourceAdminManager;
 import org.keycloak.services.managers.UserSessionManager;
@@ -30,6 +32,9 @@ class Access {
 
     /** Sessions read per kind (normal, offline). More are left out and reported as cut. */
     static final int MAX_SESSIONS = 5000;
+
+    /** People loaded into the user cache in one transaction. */
+    private static final int BATCH = 100;
 
     private static final Logger LOG = Logger.getLogger(Access.class);
 
@@ -76,6 +81,7 @@ class Access {
         try (stream) {
             sessions = stream.limit(MAX_SESSIONS).toList();
         }
+        loadIntoCache(sessions, users);
         for (UserSessionModel userSession : sessions) {
             UserModel user = userSession.getUser();
             if (user == null) {
@@ -97,6 +103,29 @@ class Access {
             }
         }
         return sessions.size() >= MAX_SESSIONS;
+    }
+
+    /**
+     * Fills Keycloak's user cache in small transactions. In a single one, the database layer checks every user
+     * loaded so far before each query, so the first read after a restart took minutes with thousands of people.
+     */
+    private void loadIntoCache(List<UserSessionModel> sessions, Map<String, UserModel> known) {
+        List<String> ids = sessions.stream().map(UserSessionModel::getUser).filter(Objects::nonNull)
+                .map(UserModel::getId).filter(id -> !known.containsKey(id)).distinct().toList();
+        for (int from = 0; from < ids.size(); from += BATCH) {
+            List<String> batch = ids.subList(from, Math.min(from + BATCH, ids.size()));
+            KeycloakModelUtils.runJobInTransaction(session.getKeycloakSessionFactory(), own -> {
+                RealmModel ownRealm = own.realms().getRealm(realm.getId());
+                own.getContext().setRealm(ownRealm);
+                for (String id : batch) {
+                    UserModel user = own.users().getUserById(ownRealm, id);
+                    if (user != null) {
+                        user.getRoleMappingsStream().count();
+                        user.getGroupsStream().count();
+                    }
+                }
+            });
+        }
     }
 
     private boolean isNotified(ClientModel client) {

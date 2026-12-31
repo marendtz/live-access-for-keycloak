@@ -1,4 +1,5 @@
-"""The limit of 5000 sessions per kind, with that many real sign-ins."""
+"""Thousands of real sign-ins: the limit of 5000 sessions per kind, and the time of the first load."""
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -15,8 +16,9 @@ CUT_NOTE = "Only the first sessions are shown."
 class Crowd:
     """A realm of its own, so that the other tests do not see these sessions."""
 
-    def __init__(self, demo, kind):
+    def __init__(self, demo, kind, people=PEOPLE):
         self.demo = demo
+        self.people = people
         self.name = "many-" + kind
         self.url = f"{BASE}/realms/{self.name}"
         self.scope = "openid offline_access" if kind == "offline" else "openid"
@@ -37,10 +39,11 @@ class Crowd:
             "realm": self.name, "enabled": True, "sslRequired": "none",
             # Thousands of sign-ins in seconds. Never do this in a real realm.
             "passwordPolicy": "hashAlgorithm(pbkdf2-sha256) and hashIterations(1)",
+            "roles": {"client": {"app": [{"name": "use"}]}},
             "clients": [client("app", optionalClientScopes=["offline_access"]),
                         client("live-access", redirectUris=[self.url + "/live-access"])],
             "users": [person("boss", clientRoles={"realm-management": ["view-users", "view-clients", "manage-users"]})]
-                     + [person(f"person-{n}") for n in range(PEOPLE)]}
+                     + [person(f"person-{n}") for n in range(self.people)]}
 
     def token(self, username, client, scope="openid"):
         status, tokens = http(f"{self.url}/protocol/openid-connect/token", form={
@@ -53,7 +56,7 @@ class Crowd:
         """The next sign-ins, one session each, shared evenly between the people."""
         numbers = range(self.signed_in, self.signed_in + count)
         with ThreadPoolExecutor(8) as pool:
-            list(pool.map(lambda n: self.token(f"person-{n % PEOPLE}", "app", self.scope), numbers))
+            list(pool.map(lambda n: self.token(f"person-{n % self.people}", "app", self.scope), numbers))
         self.signed_in += count
 
     def read(self, token):
@@ -103,3 +106,23 @@ def test_more_than_5000_sessions_are_cut_and_the_page_says_so(crowd, open_page):
     user = crowd.person_id("person-0")
     status, answer = http(f"{crowd.url}/live-access/disconnect", body={"user": user}, token=boss)
     assert (status, answer) == (200, {"ended": len(range(0, crowd.signed_in, PEOPLE))})
+
+
+def test_the_first_load_is_fast_when_the_user_cache_is_empty(demo):
+    """As after a restart of Keycloak. With one big transaction, 2000 people took 13 seconds."""
+    crowd = Crowd(demo, "cold", people=2000)
+    try:
+        crowd.sign_in(2000)
+        boss = crowd.token("boss", "live-access")
+        crowd.read(boss)  # so that only the user cache is cold
+        assert http(f"{BASE}/admin/realms/{crowd.name}/clear-user-cache", body={}, token=demo.admin_token())[0] == 204
+
+        started = time.monotonic()
+        sessions, _ = crowd.read(boss)
+        seconds = time.monotonic() - started
+
+        print(f"first load of 2000 people took {seconds:.1f} s")
+        assert sessions == 2001
+        assert seconds < 6
+    finally:
+        crowd.remove()
