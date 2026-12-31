@@ -322,3 +322,20 @@ def test_page_states_its_own_policy_because_keycloak_replaces_the_header():
     assert "default-src 'none'; script-src 'self'" in html
     assert "unsafe" not in html
     assert "<script>" not in html and "style=" not in html
+
+
+# ---- Searching past the limit -----------------------------------------------------
+
+def test_search_finds_a_person_by_part_of_the_name(demo, boss, temp_user):
+    sign_in_to(demo, temp_user, "orders", offline=["payroll"])
+    sign_in_to(demo, "ben", "orders")
+    status, data = demo.call(f"data?search={temp_user[2:]}", boss)
+    assert status == 200
+    assert [p["name"] for p in data["people"]] == [temp_user]
+    assert {link["app"]: link["permanent"] for link in data["links"]} == {"orders": False, "payroll": True}
+
+
+def test_search_needs_the_same_rights(demo):
+    token = demo.sign_in("ben", "live-access")["access_token"]
+    assert demo.call("data?search=anna", token)[0] == 403
+    assert demo.call("data?search=anna", None)[0] == 401

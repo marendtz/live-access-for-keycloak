@@ -64,7 +64,7 @@ COPY --from=builder /opt/keycloak/ /opt/keycloak/
 ENTRYPOINT ["/opt/keycloak/bin/kc.sh"]
 ```
 
-**2. Add the page's sign-in**, once per realm. This creates the client `live-access` (public, PKCE, no password grant). If Keycloak runs in a container, run it from any computer with the Keycloak download unpacked and use that folder instead of `/opt/keycloak`:
+**2. Add the page's sign-in**, once per realm. This creates the client `live-access` (public, PKCE, no password grant). Its tokens carry only the three roles the page uses, and it cannot get offline access. If Keycloak runs in a container, run it from any computer with the Keycloak download unpacked and use that folder instead of `/opt/keycloak`:
 
 ```sh
 /opt/keycloak/bin/kcadm.sh config credentials --server https://login.example.com --realm master --user admin
@@ -73,7 +73,7 @@ sh setup.sh /opt/keycloak REALM https://login.example.com
 
 **3. Open** `https://login.example.com/realms/REALM/live-access`. If a proxy in front of Keycloak limits paths, allow this one, best for your internal network only.
 
-To update, replace the jar and build again. To remove it, delete the jar, build again and delete the client `live-access`. Nobody loses access by that, only the page is gone.
+To update, replace the jar and build again. If you ran `setup.sh` from 0.1.1 or older, delete the client `live-access` and run the new `setup.sh`, so that the page gets the smaller set of rights. Nobody but signed-in admins of this page notices. To remove it, delete the jar, build again and delete the client `live-access`. Nobody loses access by that, only the page is gone.
 
 To check that a jar was built by this project: `gh attestation verify live-access-for-keycloak.jar --repo marendtz/live-access-for-keycloak`
 
@@ -92,7 +92,7 @@ Assign them in the admin console: Users, choose the person, Role mapping, Assign
 
 - Nobody can disconnect or block a person who has more `realm-management` rights than they have.
 - Give `manage-users` to few people. It also lets them change users in Keycloak itself, for example reset passwords. Use two-factor login for them.
-- To keep a history of who did what: Realm settings, Events, Admin events settings, switch on "Save events".
+- To keep a history of who did what: Realm settings, Events, Admin events settings, switch on "Save events". Each event names the person and the app. Refused attempts are in Keycloak's server log.
 - Only tokens issued to the client `live-access` are accepted.
 
 ## Set up your apps
@@ -107,7 +107,7 @@ kcadm.sh update clients/CLIENT_UUID -r REALM \
   -s 'attributes."backchannel.logout.session.required"=true'
 ```
 
-Keycloak must be able to reach that address. The page shows per connection whether the app gets a logout message. If the app does not answer, Disconnect still works.
+Keycloak must be able to reach that address. The page shows per connection whether the app gets a logout message. If the app does not answer, Disconnect still works. When messages take longer than about 20 seconds in total, the remaining sessions end without one, and the page says so.
 
 What the app must do when it receives a POST with a `logout_token`:
 
@@ -154,6 +154,8 @@ Libraries (as checked in these versions):
 - Tested with a handful of made-up users on one server, not with large realms or clusters. It reads at most 5000 normal and 5000 offline sessions every 10 seconds while the page is visible, and says when it cuts.
 - It shows sign-ins, not everyone who would be allowed to sign in.
 - "More `realm-management` rights" counts roles only. Rights given through fine-grained admin permissions do not count, and in the master realm neither do rights over other realms. Use the page in your app realms, not in master.
+- When it cuts, search asks Keycloak for up to 20 matching people, so everyone can still be found by username.
+- People and apps that fine-grained admin permissions deny to an admin are not shown to them.
 - Rights shown are app (client) roles. Realm roles are not shown.
 - Keycloak replaces the Content-Security-Policy header of the page itself, so the page sets its own policy in a meta tag. The script and style files carry the header.
 - The page says that a logout message was sent, not that the app acted on it. Keycloak logs a warning if the app does not answer.

@@ -157,3 +157,97 @@ def test_a_form_on_another_website_cannot_block_anyone(demo, temp_user):
         refused.value.close()
         assert refused.value.code in (401, 415)
     assert demo.sign_in(temp_user, "orders") is not None
+
+
+def test_a_wrong_content_type_is_refused_even_with_a_valid_token(demo, boss, temp_user):
+    body = json.dumps({"user": id_of(demo, temp_user)}).encode()
+    for content_type in ("text/plain", "application/x-www-form-urlencoded"):
+        request = urllib.request.Request(f"{REALM_URL}/live-access/block", body,
+                                         {"Content-Type": content_type, "Authorization": "Bearer " + boss})
+        with pytest.raises(urllib.error.HTTPError) as refused:
+            urllib.request.urlopen(request)
+        refused.value.close()
+        assert refused.value.code == 415
+    assert demo.sign_in(temp_user, "orders") is not None
+
+
+def test_a_misspelt_app_does_not_end_everything(demo, boss, temp_user):
+    tokens = demo.sign_in(temp_user, "orders")
+    assert demo.call("disconnect", boss, {"user": id_of(demo, temp_user), "clientId": "wiki"})[0] == 400
+    assert demo.is_active(tokens)
+
+
+def test_the_page_cannot_get_permanent_access(demo):
+    assert demo.sign_in("boss", "live-access", scope="openid offline_access") is None
+
+
+# ---- Fine-grained admin permissions ---------------------------------------------------
+
+@pytest.fixture
+def limited(demo, temp_user):
+    """An admin who may see and manage everyone except temp_user, and see every app except wiki."""
+    change(demo, "PUT", "", {"adminPermissionsEnabled": True})
+    name = demo.new_user()
+    server = f"clients/{demo.admin('clients?clientId=admin-permissions')[1][0]['id']}/authz/resource-server"
+    made = []
+
+    def make(kind, body):
+        status, answer = demo.admin(f"{server}/{kind}", body)
+        assert status == 201
+        made.append(f"{server}/{kind}/{answer['id']}")
+        return answer["id"]
+
+    yes = make("policy/user", {"name": "yes", "users": [id_of(demo, name)]})
+    no = make("policy/user", {"name": "no", "users": [id_of(demo, name)], "logic": "NEGATIVE"})
+    wiki = demo.admin("clients?clientId=wiki")[1][0]["id"]
+    both = ["view", "manage"]
+    make("permission/scope", {"name": "people", "resourceType": "Users", "scopes": both, "policies": [yes]})
+    make("permission/scope", {"name": "not this one", "resourceType": "Users", "resources": [id_of(demo, temp_user)],
+                              "scopes": both, "policies": [no]})
+    make("permission/scope", {"name": "apps", "resourceType": "Clients", "scopes": ["view"], "policies": [yes]})
+    make("permission/scope", {"name": "not wiki", "resourceType": "Clients", "resources": [wiki],
+                              "scopes": ["view"], "policies": [no]})
+    yield name
+    for path in reversed(made):
+        change(demo, "DELETE", path)
+    demo.delete_user(id_of(demo, name))
+    change(demo, "PUT", "", {"adminPermissionsEnabled": False})
+
+
+def test_denied_people_and_apps_are_hidden_and_out_of_reach(demo, limited, temp_user):
+    hidden = demo.sign_in(temp_user, "orders")
+    seen = demo.sign_in("ben", "orders")
+    wiki_tokens = demo.sign_in("ben", "wiki")
+    wiki = demo.admin("clients?clientId=wiki")[1][0]["id"]
+    token = page_token(demo, limited)
+
+    for path in ("data", f"data?search={temp_user}", "data?search=ben"):
+        status, data = demo.call(path, token)
+        assert status == 200
+        assert temp_user not in [p["name"] for p in data["people"]]
+        assert id_of(demo, temp_user) not in [link["user"] for link in data["links"]]
+        assert wiki not in [link["client"] for link in data["links"]]
+    assert ("ben", "orders") in demo.overview(token)[1]
+
+    for path in ("disconnect", "block"):
+        assert demo.call(path, token, {"user": id_of(demo, temp_user)})[0] == 403
+    assert demo.call("disconnect", token, {"user": id_of(demo, "ben"), "client": wiki})[0] == 403
+    assert all(demo.is_active(t) for t in (hidden, seen, wiki_tokens))
+
+
+# ---- Record of actions ------------------------------------------------------------------
+
+def test_the_event_names_the_app_even_without_details(demo, boss, temp_user):
+    user = id_of(demo, temp_user)
+    orders = demo.admin("clients?clientId=orders")[1][0]["id"]
+    change(demo, "PUT", "", {"adminEventsDetailsEnabled": False})
+    try:
+        for path, body, app in (("disconnect", {"client": orders}, orders), ("disconnect", {}, "all"), ("block", {}, "all")):
+            demo.sign_in(temp_user, "orders")
+            assert demo.call(path, boss, {"user": user, **body})[0] == 200
+            events = demo.admin("admin-events?operationTypes=ACTION&max=50")[1]
+            event = next(e for e in events if e["resourcePath"] == f"users/{user}/{path}")
+            assert "representation" not in event
+            assert event["details"]["client"] == app
+    finally:
+        change(demo, "PUT", "", {"adminEventsDetailsEnabled": True})

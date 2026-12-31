@@ -5,6 +5,7 @@
 const CLIENT_ID = 'live-access';
 const REFRESH_MS = 10000;
 const CONFIRM_MS = 4000;
+const SEARCH_MS = 400;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const page = location.origin + location.pathname;
@@ -15,6 +16,7 @@ let token = null; // {access_token, refresh_token, end}; "end" is when to refres
 let data = null; // the last answer of /data
 let selected = null; // {kind: 'user' | 'client', id}
 let refreshing = null; // the running token refresh, shared so that a refresh token is used only once
+let searching = null; // waits for a pause in typing before asking the server
 let busy = false; // true while a disconnect is being confirmed or sent: no redraws
 
 const $ = id => document.getElementById(id);
@@ -71,6 +73,14 @@ async function refreshToken() {
   return refreshing;
 }
 
+async function signOut() {
+  await fetch(oidc + 'logout', {
+    method: 'POST',
+    body: new URLSearchParams({client_id: CLIENT_ID, refresh_token: token.refresh_token}),
+  });
+  return signInAndWait();
+}
+
 function signInAndWait() {
   signIn();
   return new Promise(() => {}); // the browser is leaving this page
@@ -96,10 +106,31 @@ function errorText(status) {
   return status === 403 ? 'You do not have the rights for this.' : 'Keycloak answered with error ' + status + '.';
 }
 
+// The list is cut in large realms, so a search also asks the server for the people it names.
+async function fetchMap() {
+  const all = await api('data');
+  const query = $('q').value.trim();
+  if (!all.cut || !query) return all;
+  const found = await api('data?' + new URLSearchParams({search: query}));
+  const ids = new Set(found.people.map(p => p.id));
+  return {
+    ...all,
+    people: [...all.people.filter(p => !ids.has(p.id)), ...found.people],
+    links: [...all.links.filter(l => !ids.has(l.user)), ...found.links],
+  };
+}
+
+function search() {
+  if (!data) return;
+  draw();
+  clearTimeout(searching);
+  if (data.cut) searching = setTimeout(load, SEARCH_MS);
+}
+
 async function load() {
   if (busy || document.hidden) return;
   try {
-    const fresh = await api('data');
+    const fresh = await fetchMap();
     if (busy) return;
     data = fresh;
     if (selected && !data.links.some(l => l[selected.kind] === selected.id)) selected = null;
@@ -291,8 +322,9 @@ async function cut(button, path, body, done) {
   delete button.dataset.sure;
   button.disabled = true;
   try {
-    await api(path, body);
-    $('note').textContent = `${done} APIs that do not ask Keycloak may still accept the old token for up to ${tokenLifetime()}.`;
+    const answer = await api(path, body);
+    const untold = answer.untold ? ' Some apps were too slow to answer, so not all of them got a logout message.' : '';
+    $('note').textContent = `${done}${untold} APIs that do not ask Keycloak may still accept the old token for up to ${tokenLifetime()}.`;
   } catch (e) {
     $('note').textContent = e.message;
   }
@@ -325,8 +357,15 @@ async function finishSignIn() {
 }
 
 async function start() {
+  // A policy in a meta tag cannot forbid framing, and the realm's own header may be switched off.
+  if (window.top !== window.self) {
+    $('sum').textContent = 'This page does not work inside another page.';
+    return;
+  }
   if (!await finishSignIn()) return;
-  $('q').oninput = () => data && draw();
+  $('q').oninput = search;
+  $('out').onclick = signOut;
+  $('out').hidden = false;
   addEventListener('resize', () => data && !busy && draw());
   await load();
   setInterval(load, REFRESH_MS);
