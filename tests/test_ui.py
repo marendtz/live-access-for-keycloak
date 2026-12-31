@@ -110,3 +110,40 @@ def test_does_not_scroll_sideways_on_a_phone(demo, open_page, temp_user):
     page.set_viewport_size({"width": 375, "height": 900})
     page.wait_for_timeout(300)
     assert page.evaluate("document.documentElement.scrollWidth") <= 375
+
+
+def test_says_that_it_is_loading(open_page):
+    page = open_page("boss")
+    page.route("**/live-access/data", lambda route: None)  # no answer yet
+    page.reload()
+    expect(page.locator("#sum")).to_have_text("Loading…")
+
+
+def test_a_slow_server_gets_one_refresh_at_a_time(demo, open_page, temp_user):
+    demo.sign_in(temp_user, "wiki")
+    page = open_page("boss")
+    page.clock.install()
+    page.reload()
+    person = page.locator("#people button", has_text=temp_user)
+    expect(person).to_be_visible()
+    waiting = []  # requests without an answer
+    page.route("**/live-access/data", waiting.append)
+
+    def wait(seconds):
+        page.clock.run_for(seconds * 1000)
+        page.wait_for_timeout(300)
+
+    wait(45)
+    assert len(waiting) == 1
+    wait(35)  # over a minute without an answer: ask again
+    assert len(waiting) == 2
+
+    demo.sign_in(temp_user, "orders")
+    waiting[1].continue_()
+    expect(person).to_contain_text("2 apps")
+    waiting[0].fulfill(json={"realm": "late", "people": [], "links": [], "now": 0, "tokenSeconds": 60, "cut": False})
+    page.wait_for_timeout(300)
+    expect(person).to_contain_text("2 apps")  # the late answer is older than what is shown
+
+    wait(10)
+    assert len(waiting) == 3  # and refreshing goes on
