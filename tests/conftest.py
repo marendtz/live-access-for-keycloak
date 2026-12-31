@@ -79,7 +79,8 @@ def keycloak(tmp_path_factory):
     shutil.copy(ROOT / "demo/realm.json", installed_realm)
 
     log = open(tmp_path_factory.mktemp("keycloak") / "keycloak.log", "w")
-    environment = dict(os.environ, KC_BOOTSTRAP_ADMIN_USERNAME=ADMIN[0], KC_BOOTSTRAP_ADMIN_PASSWORD=ADMIN[1])
+    environment = dict(os.environ, KC_BOOTSTRAP_ADMIN_USERNAME=ADMIN[0], KC_BOOTSTRAP_ADMIN_PASSWORD=ADMIN[1],
+                       KC_TRANSACTION_DEFAULT_TIMEOUT="40s")  # shorter than 5 minutes, for the test with a hanging app
     process = subprocess.Popen(
         [str(home / "bin/kc.sh"), "start-dev", "--import-realm", f"--http-port={PORT}"],
         env=environment, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
@@ -151,6 +152,11 @@ class Demo:
 
     def delete_user(self, user_id):
         request = urllib.request.Request(f"{BASE}/admin/realms/demo/users/{user_id}", method="DELETE",
+                                         headers={"Authorization": "Bearer " + self.admin_token()})
+        urllib.request.urlopen(request).close()
+
+    def delete_realm(self, name):
+        request = urllib.request.Request(f"{BASE}/admin/realms/{name}", method="DELETE",
                                          headers={"Authorization": "Bearer " + self.admin_token()})
         urllib.request.urlopen(request).close()
 

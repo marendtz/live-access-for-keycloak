@@ -9,12 +9,14 @@ import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
+import org.jboss.logging.Logger;
 import org.keycloak.common.util.Time;
 import org.keycloak.events.admin.OperationType;
 import org.keycloak.models.ClientModel;
@@ -37,6 +39,8 @@ public class LiveAccessResource {
     private static final String CONTENT_SECURITY_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; "
             + "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
+    private static final Logger LOG = Logger.getLogger(LiveAccessResource.class);
+
     private final KeycloakSession session;
     private final RealmModel realm;
     private final Access access;
@@ -58,6 +62,9 @@ public class LiveAccessResource {
     }
 
     record Ended(int ended) {
+    }
+
+    record EndedUntold(int ended, boolean untold) {
     }
 
     private record Detail(String action, String client) {
@@ -91,9 +98,10 @@ public class LiveAccessResource {
     @GET
     @Path("data")
     @Produces(MediaType.APPLICATION_JSON)
-    public Response data() {
+    public Response data(@QueryParam("search") String search) {
         Caller caller = caller();
-        Access.Snapshot snapshot = access.read();
+        Access.Sight sight = new Access.Sight(caller.can().users()::canView, caller.can().clients()::canView);
+        Access.Snapshot snapshot = search == null || search.isBlank() ? access.read(sight) : access.find(search.trim(), sight);
         List<Person> people = new ArrayList<>();
         for (UserModel user : snapshot.users().values()) {
             people.add(new Person(user.getId(), user.getUsername(), caller.is(user), canManage(caller, user)));
@@ -111,14 +119,14 @@ public class LiveAccessResource {
         Caller caller = caller();
         UserModel user = person(order);
         requireManage(caller, user);
-        int ended;
+        Access.Result result;
         if (order.client() == null) {
-            ended = access.endEverywhere(user);
+            result = access.endEverywhere(user, false);
         } else {
-            ended = access.endForApp(user, app(order.client()));
+            result = access.endForApp(user, app(caller, order.client()));
         }
         record(caller, user, "disconnect", order.client());
-        return json(new Ended(ended));
+        return ended(result);
     }
 
     @POST
@@ -132,10 +140,9 @@ public class LiveAccessResource {
         if (caller.is(user)) {
             throw new BadRequestException();
         }
-        user.setEnabled(false);
-        int ended = access.endEverywhere(user);
+        Access.Result result = access.endEverywhere(user, true);
         record(caller, user, "block", null);
-        return json(new Ended(ended));
+        return ended(result);
     }
 
     /** Only tokens issued to this page count, and only with Keycloak's own view rights. */
@@ -156,13 +163,16 @@ public class LiveAccessResource {
 
     private void requireManage(Caller caller, UserModel user) {
         if (!canManage(caller, user)) {
+            LOG.warnf("Refused: user %s tried to end the access of user %s in realm %s",
+                    caller.auth().getUser().getId(), user.getId(), realm.getName());
             throw new ForbiddenException();
         }
     }
 
     /** Stricter than Keycloak itself: nobody can end the access of a person who has more admin rights. */
     private boolean canManage(Caller caller, UserModel user) {
-        return caller.can().users().canManage(user) && !hasMoreAdminRights(user, caller.auth().getUser());
+        return caller.can().users().canView(user) && caller.can().users().canManage(user)
+                && !hasMoreAdminRights(user, caller.auth().getUser());
     }
 
     private boolean hasMoreAdminRights(UserModel user, UserModel than) {
@@ -180,11 +190,12 @@ public class LiveAccessResource {
         return user;
     }
 
-    private ClientModel app(String id) {
+    private ClientModel app(Caller caller, String id) {
         ClientModel client = realm.getClientById(id);
         if (client == null) {
             throw new NotFoundException();
         }
+        caller.can().clients().requireView(client);
         return client;
     }
 
@@ -193,8 +204,13 @@ public class LiveAccessResource {
                 .operation(OperationType.ACTION)
                 .resource("LIVE_ACCESS")
                 .resourcePath("users", user.getId(), action)
+                .detail("client", client == null ? "all" : client)
                 .representation(new Detail(action, client == null ? "all" : client))
                 .success();
+    }
+
+    private static Response ended(Access.Result result) {
+        return json(result.untold() ? new EndedUntold(result.ended(), true) : new Ended(result.ended()));
     }
 
     private static Response json(Object body) {

@@ -37,6 +37,8 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": true,
+      "fullScopeAllowed": false,
+      "optionalClientScopes": [],
       "redirectUris": [
         "http://localhost:8080/realms/demo/live-access"
       ],
@@ -245,5 +247,17 @@
         "default-roles-demo"
       ]
     }
-  ]
+  ],
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "live-access",
+        "roles": [
+          "view-users",
+          "view-clients",
+          "manage-users"
+        ]
+      }
+    ]
+  }
 }
