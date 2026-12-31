@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 (2026-12-29)
+
+No change to how the plugin works. No need to update from 0.1.0.
+
+- More tests that try to get past the admin checks: inherited rights, partial rights, removed or disabled admins, wrong tokens.
+- Clearer introduction in the README.
+
 ## 0.1.0 (2026-12-22)
 
 First release.
