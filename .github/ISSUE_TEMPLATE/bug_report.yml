@@ -6,7 +6,7 @@ body:
     id: keycloak
     attributes:
       label: Keycloak version
-      placeholder: "26.8.3"
+      placeholder: "26.8.4"
     validations:
       required: true
   - type: input
