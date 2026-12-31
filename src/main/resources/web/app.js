@@ -4,6 +4,7 @@
 
 const CLIENT_ID = 'live-access';
 const REFRESH_MS = 10000;
+const GIVE_UP_MS = 60000; // stop waiting for an answer and ask again
 const CONFIRM_MS = 4000;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -15,6 +16,8 @@ let token = null; // {access_token, refresh_token, end}; "end" is when to refres
 let data = null; // the last answer of /data
 let selected = null; // {kind: 'user' | 'client', id}
 let refreshing = null; // the running token refresh, shared so that a refresh token is used only once
+let loading = 0; // when the newest unanswered load started, in ms; 0 if none is open
+let shown = 0; // when the load on the screen started, in ms
 let busy = false; // true while a disconnect is being confirmed or sent: no redraws
 
 const $ = id => document.getElementById(id);
@@ -98,15 +101,24 @@ function errorText(status) {
 
 async function load() {
   if (busy || document.hidden) return;
+  const started = loading = Math.max(Date.now(), loading + 1);
   try {
     const fresh = await api('data');
-    if (busy) return;
+    if (busy || started < shown) return; // a newer answer is already on the screen
+    shown = started;
     data = fresh;
     if (selected && !data.links.some(l => l[selected.kind] === selected.id)) selected = null;
     draw();
   } catch (e) {
-    $('sum').textContent = e.message;
+    if (started > shown) $('sum').textContent = e.message;
+  } finally {
+    if (started === loading) loading = 0;
   }
+}
+
+// The regular refresh. Leaves a slow server alone while it still works on the last request.
+function poll() {
+  if (Date.now() - loading > GIVE_UP_MS) return load();
 }
 
 // ---- Words ----------------------------------------------------------------
@@ -328,9 +340,10 @@ async function start() {
   if (!await finishSignIn()) return;
   $('q').oninput = () => data && draw();
   addEventListener('resize', () => data && !busy && draw());
+  $('sum').textContent = 'Loading…';
+  setInterval(poll, REFRESH_MS);
+  document.addEventListener('visibilitychange', poll);
   await load();
-  setInterval(load, REFRESH_MS);
-  document.addEventListener('visibilitychange', load);
 }
 
 start();
